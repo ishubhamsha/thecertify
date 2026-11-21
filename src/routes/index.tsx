@@ -31,7 +31,7 @@ import {
 import {
   AlertTriangle, Instagram, Linkedin, Github, Search, Link2, Loader2, ArrowLeft,
   Flame, Trophy, Calendar, Zap, CheckCircle2, XCircle, Terminal, BookOpen, User2,
-  ChevronLeft, ChevronRight, Play
+  ChevronLeft, ChevronRight, Play, X, Clock3
 } from "lucide-react";
 
 // Markdown helper to parse bold text (**text**) and code blocks (`code`) in questions/options
@@ -101,6 +101,16 @@ type CodingChallengeState = {
   testCases: { input: string; expected: string; explanation: string }[];
   language: string;
 } | null;
+
+type ResumeVideo = {
+  videoId: string;
+  title: string;
+  author: string;
+  thumbnail?: string;
+  progress: number;
+  duration: number;
+  updatedAt: number;
+};
 
 function App() {
   const extractFn = useServerFn(extractVideo);
@@ -219,6 +229,11 @@ function App() {
   const [inputMode, setInputMode] = useState<"search" | "url">("search");
   const [suggestedVideos, setSuggestedVideos] = useState<YouTubeSearchResult[]>([]);
   const [suggestedLoading, setSuggestedLoading] = useState(false);
+  const [resumeVideos, setResumeVideos] = useState<ResumeVideo[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(localStorage.getItem("certify_resume_videos") || "[]"); } catch { return []; }
+  });
+  const navRef = useRef<HTMLElement>(null);
 
   // LeetCode DSA state
   const [activeLeetCodeQuestion, setActiveLeetCodeQuestion] = useState<any>(null);
@@ -327,7 +342,7 @@ function App() {
     setLeetcodeQuestionsLoading(true);
     try {
       // Bootstraps (populates) database automatically if first-time load
-      void bootstrapDbFn();
+      await bootstrapDbFn();
 
       const [probRes, leadRes] = await Promise.all([
         getProblemsFn(),
@@ -447,6 +462,7 @@ function App() {
 
   // New Expert coding/educational validation states
   const [codingChallenge, setCodingChallenge] = useState<CodingChallengeState>(null);
+  const [prefetchedQuiz, setPrefetchedQuiz] = useState<any>(null);
   const [studyError, setStudyError] = useState<string>("");
 
   // Interactive synced transcript segments
@@ -455,7 +471,24 @@ function App() {
   // YouTube player syncing state
   const [player, setPlayer] = useState<any>(null);
   const [currentTime, setCurrentTime] = useState<number>(0);
+  const [videoDuration, setVideoDuration] = useState<number>(0);
   const lastScrolledIdxRef = useRef<number>(-1);
+
+  function saveResumeVideo(next: ResumeVideo) {
+    setResumeVideos((current) => {
+      const updated = [next, ...current.filter((item) => item.videoId !== next.videoId)].slice(0, 8);
+      localStorage.setItem("certify_resume_videos", JSON.stringify(updated));
+      return updated;
+    });
+  }
+
+  function removeResumeVideo(videoId: string) {
+    setResumeVideos((current) => {
+      const updated = current.filter((item) => item.videoId !== videoId);
+      localStorage.setItem("certify_resume_videos", JSON.stringify(updated));
+      return updated;
+    });
+  }
 
   // Sync YouTube Player API
   useEffect(() => {
@@ -499,7 +532,12 @@ function App() {
             onReady: (event: any) => {
               if (active) {
                 setPlayer(event.target);
+                const saved = resumeVideos.find((item) => item.videoId === videoId);
+                if (saved?.progress) event.target.seekTo(saved.progress / 1000, true);
               }
+            },
+            onStateChange: (event: any) => {
+              if (event.data === 0) removeResumeVideo(videoId);
             },
           },
         });
@@ -556,11 +594,25 @@ function App() {
       try {
         if (player.getPlayerState?.() === 1) { // 1 = PLAYING
           setCurrentTime(player.getCurrentTime() * 1000); // convert to ms
+          setVideoDuration((player.getDuration?.() || 0) * 1000);
         }
       } catch (err) { }
     }, 250);
     return () => clearInterval(interval);
   }, [player]);
+
+  useEffect(() => {
+    if (!videoId || step !== "video" || !meta || !currentTime) return;
+    saveResumeVideo({
+      videoId,
+      title: meta.title,
+      author: meta.author,
+      thumbnail: meta.thumbnail,
+      progress: currentTime,
+      duration: videoDuration,
+      updatedAt: Date.now(),
+    });
+  }, [currentTime, videoDuration, videoId, step, meta]);
 
   useEffect(() => {
     if (user && !name) {
@@ -603,7 +655,8 @@ function App() {
     setStudyError("");
     setCodingChallenge(null);
     try {
-      const q = await quizFn({ data: { transcript, difficulty, customApiKey } });
+      const q = prefetchedQuiz ?? await quizFn({ data: { transcript, difficulty, customApiKey } });
+      setPrefetchedQuiz(null);
 
       if (q && "error" in q && q.error) {
         const errMsg = String(q.error);
@@ -673,6 +726,8 @@ function App() {
       return;
     }
     setLoading("extract");
+    setPrefetchedQuiz(null);
+    setStudyError("");
     try {
       const ex = await extractFn({ data: { url: url.trim() } });
       if (!ex.ok) {
@@ -700,6 +755,18 @@ Please use your exhaustive knowledge on this topic/subject to explain its core c
         setStep("video");
         void runSummary(fallbackText);
       } else {
+        setLoading("quiz");
+        const classification = await quizFn({ data: { transcript: t.transcript, difficulty, customApiKey } });
+        if (classification && "error" in classification && classification.error) {
+          toast.error(String(classification.error));
+          return;
+        }
+        if (classification && "isStudy" in classification && classification.isStudy === false) {
+          setStudyError(classification.studyClassificationReason || "This video is not educational content.");
+          toast.error("This video is not educational content.");
+          return;
+        }
+        setPrefetchedQuiz(classification);
         setTranscript(t.transcript);
         setSegments(t.segments || []);
         setStep("video");
@@ -768,6 +835,8 @@ Please use your exhaustive knowledge on this topic/subject to explain its core c
       return;
     }
     setLoading("extract");
+    setPrefetchedQuiz(null);
+    setStudyError("");
     try {
       setVideoId(result.videoId);
       setMeta({ title: result.title, author: result.channel, thumbnail: result.thumbnail });
@@ -785,6 +854,18 @@ Please use your exhaustive knowledge on this topic/subject to explain its core c
         setStep("video");
         void runSummary(fallbackText);
       } else {
+        setLoading("quiz");
+        const classification = await quizFn({ data: { transcript: t.transcript, difficulty, customApiKey } });
+        if (classification && "error" in classification && classification.error) {
+          toast.error(String(classification.error));
+          return;
+        }
+        if (classification && "isStudy" in classification && classification.isStudy === false) {
+          setStudyError(classification.studyClassificationReason || "This video is not educational content.");
+          toast.error("This video is not educational content.");
+          return;
+        }
+        setPrefetchedQuiz(classification);
         setTranscript(t.transcript);
         setSegments(t.segments || []);
         setStep("video");
@@ -795,6 +876,16 @@ Please use your exhaustive knowledge on this topic/subject to explain its core c
     } finally {
       setLoading("");
     }
+  }
+
+  function continueResume(item: ResumeVideo) {
+    void handleSearchSelect({
+      videoId: item.videoId,
+      title: item.title,
+      channel: item.author,
+      thumbnail: item.thumbnail || `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`,
+      publishedAt: "",
+    });
   }
 
   async function handleRunCode() {
@@ -1049,6 +1140,18 @@ int main() {
   const score = questions.reduce((acc, q, i) => acc + (answers[i] === q.answerIndex ? 1 : 0), 0);
   const passed = questions.length > 0 && score / questions.length >= 0.7;
 
+  function handleNavPointerMove(event: React.PointerEvent<HTMLElement>) {
+    const navElement = navRef.current;
+    if (!navElement) return;
+    const rect = navElement.getBoundingClientRect();
+    navElement.style.setProperty("--nav-x", `${event.clientX - rect.left}px`);
+    navElement.style.setProperty("--nav-y", `${event.clientY - rect.top}px`);
+  }
+
+  function handleNavPointerLeave() {
+    navRef.current?.style.setProperty("--nav-opacity", "0");
+  }
+
   return (
     <div className="h-screen max-h-screen relative overflow-hidden flex flex-col font-sans select-none" style={{ backgroundColor: "hsl(var(--background))" }}>
       {/* Fullscreen Golden Glow Cinematic Transition Overlay */}
@@ -1085,13 +1188,13 @@ int main() {
 
       {/* Navigation Bar */}
       {!(step === "quiz" && codingChallenge) && (
-        <header className={`relative z-10 w-full ${(!showApp && zoomState === 'zooming') ? 'homepage-fade-out' : ''} ${zoomState === 'zooming-out' ? 'homepage-fade-in' : ''}`}>
-          <nav className="flex flex-row justify-between items-center px-8 py-6 max-w-7xl mx-auto">
+        <header className={`certify-header relative z-10 w-full ${(!showApp && zoomState === 'zooming') ? 'homepage-fade-out' : ''} ${zoomState === 'zooming-out' ? 'homepage-fade-in' : ''}`}>
+          <nav ref={navRef} onPointerMove={handleNavPointerMove} onPointerEnter={() => navRef.current?.style.setProperty("--nav-opacity", "1")} onPointerLeave={handleNavPointerLeave} className="certify-nav flex flex-row justify-between items-center px-4 py-3.5 sm:px-6 max-w-7xl mx-auto">
             {/* Logo */}
             <button
               type="button"
               onClick={() => goHome("hero")}
-              className="text-3xl tracking-tight text-foreground hover:opacity-90 transition-opacity font-normal select-none cursor-pointer"
+              className="nav-magnetic-item text-3xl tracking-tight text-foreground hover:opacity-90 transition-opacity font-normal select-none cursor-pointer"
               style={{ fontFamily: "'Instrument Serif', serif" }}
             >
               Certify<sup className="text-xs">®</sup>
@@ -1104,21 +1207,21 @@ int main() {
                   <button
                     type="button"
                     onClick={() => goHome("hero")}
-                    className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    className="nav-magnetic-item text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                   >
                     Home
                   </button>
                   <button
                     type="button"
                     onClick={() => setStep(lastCertStep)}
-                    className={`text-sm font-semibold transition-colors cursor-pointer ${step !== "leetcode" ? "text-white border-b-2 border-emerald-500 pb-1" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`nav-magnetic-item text-sm font-semibold transition-colors cursor-pointer ${step !== "leetcode" ? "text-white border-b-2 border-emerald-500 pb-1" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     Video Certifications
                   </button>
                   <button
                     type="button"
                     onClick={() => setStep("leetcode")}
-                    className={`text-sm font-semibold transition-colors cursor-pointer ${step === "leetcode" ? "text-white border-b-2 border-emerald-500 pb-1" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`nav-magnetic-item text-sm font-semibold transition-colors cursor-pointer ${step === "leetcode" ? "text-white border-b-2 border-emerald-500 pb-1" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     DSA Problems
                   </button>
@@ -1160,7 +1263,7 @@ int main() {
                   <button
                     type="button"
                     onClick={async () => { await signOut(); goHome("hero"); }}
-                    className="liquid-glass rounded-full px-6 py-2.5 text-sm text-foreground hover:scale-[1.03] transition-all cursor-pointer"
+                    className="nav-magnetic-item liquid-glass rounded-full px-6 py-2.5 text-sm text-foreground hover:scale-[1.03] transition-all cursor-pointer"
                   >
                     Sign Out
                   </button>
@@ -1168,7 +1271,7 @@ int main() {
               ) : (
                 <Link
                   to="/auth"
-                  className="font-mono text-[10px] uppercase tracking-[0.3em] underline text-foreground/80 hover:text-foreground hover:opacity-100 transition-opacity cursor-pointer"
+                  className="nav-magnetic-item font-mono text-[10px] uppercase tracking-[0.3em] underline text-foreground/80 hover:text-foreground hover:opacity-100 transition-opacity cursor-pointer"
                 >
                   Sign In
                 </Link>
@@ -1307,6 +1410,9 @@ int main() {
                 suggestedVideos={suggestedVideos}
                 suggestedLoading={suggestedLoading}
                 onRefreshSuggestions={loadSuggestions}
+                resumeVideos={resumeVideos}
+                onContinueResume={continueResume}
+                onRemoveResume={removeResumeVideo}
               />
             )}
 
@@ -1452,6 +1558,9 @@ function InputStep({
   suggestedVideos,
   suggestedLoading,
   onRefreshSuggestions,
+  resumeVideos,
+  onContinueResume,
+  onRemoveResume,
 }: {
   url: string;
   setUrl: (v: string) => void;
@@ -1475,6 +1584,9 @@ function InputStep({
   suggestedVideos: YouTubeSearchResult[];
   suggestedLoading: boolean;
   onRefreshSuggestions: () => void;
+  resumeVideos: ResumeVideo[];
+  onContinueResume: (video: ResumeVideo) => void;
+  onRemoveResume: (videoId: string) => void;
 }) {
   // Format relative time e.g. "2 years ago"
   function formatRelativeDate(dateStr: string) {
@@ -1494,27 +1606,65 @@ function InputStep({
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto w-full">
+      {resumeVideos.length > 0 && (
+        <section className="animate-fade-rise space-y-4">
+          <div className="flex items-center justify-between px-1">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-emerald-300/80">Pick up where you left off</p>
+              <h2 className="mt-1 text-3xl text-white" style={{ fontFamily: "'Instrument Serif', serif" }}>Resume learning</h2>
+            </div>
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
+              <Clock3 className="h-3 w-3" /> {resumeVideos.length} saved
+            </span>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {resumeVideos.map((item) => {
+              const percent = item.duration ? Math.min(99, Math.round((item.progress / item.duration) * 100)) : 0;
+              return (
+                <div key={item.videoId} className="group liquid-glass relative flex gap-3 rounded-2xl border border-white/10 p-3 transition-all hover:border-emerald-300/40 hover:bg-white/10">
+                  <button type="button" onClick={() => onContinueResume(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer">
+                    <div className="relative h-20 w-32 shrink-0 overflow-hidden rounded-xl bg-black/30">
+                      <img src={item.thumbnail || `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/25"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-black shadow-lg"><Play className="ml-0.5 h-3.5 w-3.5 fill-current" /></span></span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="line-clamp-2 text-sm font-medium leading-snug text-white">{item.title}</h3>
+                      <p className="mt-1 truncate font-mono text-[9px] uppercase tracking-wider text-muted-foreground">{item.author}</p>
+                      <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400" style={{ width: `${percent}%` }} /></div>
+                      <p className="mt-1 font-mono text-[9px] uppercase tracking-wider text-muted-foreground/70">{percent}% complete · continue</p>
+                    </div>
+                  </button>
+                  <button type="button" aria-label={`Remove ${item.title} from resume`} title="Remove from resume" onClick={() => onRemoveResume(item.videoId)} className="absolute right-2 top-2 rounded-full bg-black/20 p-1.5 text-white/50 opacity-0 transition-all hover:bg-rose-400/20 hover:text-rose-200 group-hover:opacity-100 cursor-pointer focus:opacity-100">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Liquid Glass Input Card */}
-      <div className="liquid-glass rounded-2xl p-8 md:p-12 text-white shadow-2xl z-10 relative">
-        <div className="grid gap-12 md:grid-cols-12 relative z-10">
+      <div className="liquid-glass rounded-2xl p-5 md:p-7 text-white shadow-2xl z-10 relative">
+        <div className="grid gap-6 md:gap-8 md:grid-cols-12 relative z-10">
           {/* Left Column: Form & Call to Action */}
           <div className="md:col-span-7 flex flex-col justify-center">
             <div className="font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground font-semibold mb-4 select-none">
               Step 01 — Find your video
             </div>
             <h1
-              className="text-4xl font-normal leading-[1.05] tracking-tight md:text-6xl text-white select-text"
+              className="text-4xl font-normal leading-[1.05] tracking-tight md:text-5xl text-white select-text"
               style={{ fontFamily: "'Instrument Serif', serif" }}
             >
               Get certified on <em className="not-italic text-muted-foreground">any YouTube</em> video.
             </h1>
-            <p className="mt-6 text-sm md:text-base text-muted-foreground leading-relaxed max-w-xl select-text font-sans">
+            <p className="mt-4 text-sm md:text-base text-muted-foreground leading-relaxed max-w-xl select-text font-sans">
               Search YouTube directly or paste a URL. We fetch the transcript, generate an AI summary, build an adaptive quiz, and issue a
               printable certificate when you pass.
             </p>
 
             {/* Mode Toggle: Search / URL */}
-            <div className="mt-8 flex rounded-full bg-white/5 border border-white/10 p-1 font-mono text-xs select-none shadow-md max-w-xs">
+            <div className="mt-5 flex rounded-full bg-white/5 border border-white/10 p-1 font-mono text-xs select-none shadow-md max-w-xs">
               <button
                 type="button"
                 onClick={() => setInputMode("search")}
@@ -1535,7 +1685,7 @@ function InputStep({
 
             {inputMode === "search" ? (
               /* Search Mode */
-              <form onSubmit={onSearch} className="mt-5 space-y-4 max-w-2xl">
+              <form onSubmit={onSearch} className="mt-4 space-y-3 max-w-2xl">
                 <div className="space-y-2">
                   <label className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground select-none">Search YouTube</label>
                   <div className="flex flex-col sm:flex-row gap-2.5">
@@ -1596,7 +1746,7 @@ function InputStep({
               </form>
             ) : (
               /* URL Paste Mode */
-              <form onSubmit={onSubmit} className="mt-5 space-y-4 max-w-2xl">
+              <form onSubmit={onSubmit} className="mt-4 space-y-3 max-w-2xl">
                 <div className="space-y-2">
                   <label className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground select-none">YouTube URL</label>
                   <div className="flex flex-col sm:flex-row gap-2.5">
@@ -1623,8 +1773,8 @@ function InputStep({
             )}
 
             {/* Collapsible Custom API Key settings */}
-            <div className="mt-4 max-w-2xl">
-              <details className="group border border-white/10 rounded-xl bg-white/5 p-3.5 overflow-hidden transition-all duration-300">
+            <div className="mt-3 max-w-2xl">
+              <details className="group border border-white/10 rounded-xl bg-white/5 p-3 overflow-hidden transition-all duration-300">
                 <summary className="list-none flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80 hover:text-foreground cursor-pointer select-none">
                   <span className="flex items-center gap-1.5">🔑 Custom Gemini API Key (Optional)</span>
                   <span className="transition-transform duration-200 group-open:rotate-180 text-[8px]">▼</span>
@@ -1683,7 +1833,7 @@ function InputStep({
 
           {/* Right Column: Timeline */}
           <div className="md:col-span-5 flex items-center">
-            <div className="bg-white/5 border border-white/10 p-6 rounded-xl w-full backdrop-blur-md">
+            <div className="bg-white/5 border border-white/10 p-4 md:p-5 rounded-xl w-full backdrop-blur-md">
               <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground font-semibold border-b border-white/10 pb-3 mb-4 select-none">
                 How it works
               </div>
@@ -2565,6 +2715,13 @@ function LeetCodeStep({
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>("All");
   const [timeLeft, setTimeLeft] = useState("");
   const [leftTab, setLeftTab] = useState<"description" | "testcases">("description");
+  const calendarDate = new Date();
+  const calendarYear = calendarDate.getFullYear();
+  const calendarMonth = calendarDate.getMonth();
+  const calendarDay = calendarDate.getDate();
+  const calendarMonthLabel = calendarDate.toLocaleString(undefined, { month: "long" });
+  const calendarLeadingDays = new Date(calendarYear, calendarMonth, 1).getDay();
+  const calendarDaysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
 
   const testCases = useMemo(() => {
     return parseTestCasesFromDescription(activeQuestion?.description || "");
@@ -2836,28 +2993,26 @@ function LeetCodeStep({
         {/* Streak Calendar Tracker */}
         <div className="bg-[#1e1e1e]/60 border border-white/5 rounded-2xl p-5 space-y-4 shadow-xl">
           <div className="flex items-center justify-between text-xs font-mono text-muted-foreground select-none">
-            <span className="flex items-center gap-1.5 font-bold">
-              <Flame className="h-4.5 w-4.5 text-orange-500 fill-orange-500/10 shrink-0 animate-pulse" /> Day 25
+              <span className="flex items-center gap-1.5 font-bold">
+              <Flame className="h-4.5 w-4.5 text-orange-500 fill-orange-500/10 shrink-0 animate-pulse" /> Day {currentStreak}
             </span>
             <span>{timeLeft}</span>
           </div>
 
-          {/* Calendar Grid for May 2026 */}
+          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground/70">{calendarMonthLabel} {calendarYear}</div>
           <div>
             <div className="grid grid-cols-7 gap-y-2 text-center text-[10px] font-mono text-muted-foreground/60 mb-2 select-none">
               <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
             </div>
             <div className="grid grid-cols-7 gap-y-2 text-center font-mono text-xs select-none">
-              {/* Empty cells before May 1st */}
-              {Array.from({ length: 5 }).map((_, i) => (
+              {Array.from({ length: calendarLeadingDays }).map((_, i) => (
                 <div key={`empty-${i}`} className="h-7 w-7" />
               ))}
-              {/* May days */}
-              {Array.from({ length: 31 }).map((_, i) => {
+              {Array.from({ length: calendarDaysInMonth }).map((_, i) => {
                 const day = i + 1;
-                const dateStr = `2026-05-${String(day).padStart(2, "0")}`;
+                const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
                 const isSolved = leetcodeSolvedDates.includes(dateStr);
-                const isActiveDay = day === 25;
+                const isActiveDay = day === calendarDay;
 
                 return (
                   <div key={`day-${day}`} className="flex flex-col items-center justify-center relative">
@@ -2865,12 +3020,12 @@ function LeetCodeStep({
                       type="button"
                       onClick={() => {
                         if (isSolved) {
-                          toast.success(`Completed challenges on May ${day}, 2026!`);
+                          toast.success(`Completed challenges on ${calendarMonthLabel} ${day}, ${calendarYear}!`);
                         } else if (isActiveDay) {
                           toast.info("Today's challenge is active! Click a problem on the right to maintain your streak.");
                         }
                       }}
-                      className={`h-7 w-7 rounded-full flex items-center justify-center text-[11px] font-semibold transition-all relative cursor-pointer ${isSolved || (isActiveDay && leetcodeSolvedDates.includes("2026-05-25"))
+                      className={`h-7 w-7 rounded-full flex items-center justify-center text-[11px] font-semibold transition-all relative cursor-pointer ${isSolved
                         ? "bg-emerald-500 text-slate-950 font-bold shadow-[0_0_10px_rgba(16,185,129,0.35)]"
                         : isActiveDay
                           ? "bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 font-bold animate-pulse"

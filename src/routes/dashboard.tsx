@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ export const Route = createFileRoute("/dashboard")({
 function Dashboard() {
   const { user, loading, signOut } = useAuth();
   const nav = useNavigate();
+  const navRef = useRef<HTMLElement>(null);
   const listFn = useServerFn(listCertificates);
   const delFn = useServerFn(deleteCertificate);
   const qc = useQueryClient();
@@ -42,6 +43,19 @@ function Dashboard() {
   const totalQuestions = certs.reduce((a, c: any) => a + c.total_questions, 0);
   const avgPct = totalQuestions ? Math.round((totalScore / totalQuestions) * 100) : 0;
 
+  function handleNavPointerMove(event: React.PointerEvent<HTMLElement>) {
+    const element = navRef.current;
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    element.style.setProperty("--nav-x", `${event.clientX - rect.left}px`);
+    element.style.setProperty("--nav-y", `${event.clientY - rect.top}px`);
+    element.style.setProperty("--nav-opacity", "1");
+  }
+
+  function handleNavPointerLeave() {
+    navRef.current?.style.setProperty("--nav-opacity", "0");
+  }
+
   return (
     <div className="h-screen max-h-screen relative overflow-hidden flex flex-col font-sans select-none" style={{ backgroundColor: "hsl(var(--background))" }}>
       {/* Fullscreen Starry Sky Background */}
@@ -57,12 +71,12 @@ function Dashboard() {
       <div className="absolute inset-0 w-full h-full bg-black/60 z-0 pointer-events-none" />
 
       {/* Glassmorphic Navigation Bar */}
-      <header className="relative z-10 w-full">
-        <nav className="flex flex-row justify-between items-center px-8 py-6 max-w-7xl mx-auto">
+      <header className="certify-header relative z-10 w-full">
+        <nav ref={navRef} onPointerMove={handleNavPointerMove} onPointerEnter={() => navRef.current?.style.setProperty("--nav-opacity", "1")} onPointerLeave={handleNavPointerLeave} className="certify-nav flex flex-row justify-between items-center px-4 py-3.5 sm:px-6 max-w-7xl mx-auto">
           {/* Logo */}
           <Link
             to="/"
-            className="text-3xl tracking-tight text-foreground hover:opacity-90 transition-opacity font-normal select-none cursor-pointer"
+            className="nav-magnetic-item text-3xl tracking-tight text-foreground hover:opacity-90 transition-opacity font-normal select-none cursor-pointer"
             style={{ fontFamily: "'Instrument Serif', serif" }}
           >
             Certify<sup className="text-xs">®</sup>
@@ -73,13 +87,13 @@ function Dashboard() {
             <Link
               to="/verify"
               search={{ id: "" }}
-              className="text-xs uppercase tracking-wider text-muted-foreground hover:text-white transition-colors"
+              className="nav-magnetic-item text-xs uppercase tracking-wider text-muted-foreground hover:text-white transition-colors"
             >
               Verify Cert
             </Link>
             <Link
               to="/"
-              className="text-xs uppercase tracking-wider text-muted-foreground hover:text-white transition-colors"
+              className="nav-magnetic-item text-xs uppercase tracking-wider text-muted-foreground hover:text-white transition-colors"
             >
               + New Certification
             </Link>
@@ -93,7 +107,7 @@ function Dashboard() {
                 await signOut();
                 nav({ to: "/auth" });
               }}
-              className="liquid-glass rounded-full px-6 py-2.5 text-sm text-foreground hover:scale-[1.03] transition-all cursor-pointer font-semibold"
+              className="nav-magnetic-item liquid-glass rounded-full px-6 py-2.5 text-sm text-foreground hover:scale-[1.03] transition-all cursor-pointer font-semibold"
             >
               Sign Out
             </button>
@@ -102,7 +116,7 @@ function Dashboard() {
       </header>
 
       {/* Main Content Area */}
-      <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-8 py-10 space-y-10 overflow-y-auto">
+      <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-6 py-10 space-y-10 overflow-y-auto">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between animate-fade-rise">
           <div>
             <div className="font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground font-semibold mb-2 select-none">
@@ -251,7 +265,7 @@ function Dashboard() {
 
       {/* Footer */}
       <footer className="border-t border-white/10 relative z-10 w-full mt-auto">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-8 py-6 font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground select-none">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground select-none">
           <span>Certify® © 2026</span>
           <span>1.2</span>
         </div>
