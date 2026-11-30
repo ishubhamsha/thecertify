@@ -8,13 +8,21 @@ export const getCertificateById = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const { data: row, error } = await supabaseAdmin
+    const selectFields = "id,video_id,video_title,channel,thumbnail_url,difficulty,score,total_questions,topics,assessment_type,project_url,recipient_name,created_at";
+    let { data: row, error } = await supabaseAdmin
       .from("certificates")
-      .select(
-        "id,video_id,video_title,channel,thumbnail_url,difficulty,score,total_questions,topics,assessment_type,project_url,recipient_name,created_at",
-      )
+      .select(selectFields)
       .eq("id", data.id)
       .maybeSingle();
+    // Keep verification working while an existing Supabase project is waiting
+    // for the certificate-evidence migration to be applied.
+    if (error && /assessment_type|project_url|schema cache/i.test(error.message)) {
+      ({ data: row, error } = await supabaseAdmin
+        .from("certificates")
+        .select("id,video_id,video_title,channel,thumbnail_url,difficulty,score,total_questions,topics,recipient_name,created_at")
+        .eq("id", data.id)
+        .maybeSingle());
+    }
     if (error) throw new Error(error.message);
     if (!row) throw new Error("Certificate not found");
     return { certificate: row };
@@ -39,11 +47,19 @@ export const saveCertificate = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => SaveSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: row, error } = await supabase
+    let { data: row, error } = await supabase
       .from("certificates")
       .insert({ ...data, user_id: userId })
       .select()
       .single();
+    if (error && /assessment_type|project_url|schema cache/i.test(error.message)) {
+      const { assessment_type: _assessmentType, project_url: _projectUrl, ...legacyData } = data;
+      ({ data: row, error } = await supabase
+        .from("certificates")
+        .insert({ ...legacyData, user_id: userId })
+        .select()
+        .single());
+    }
     if (error) throw new Error(error.message);
     return { id: row.id as string };
   });
