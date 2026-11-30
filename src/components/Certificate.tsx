@@ -163,9 +163,10 @@ export function Certificate(props: Props) {
                 </div>
               </div>
               {props.projectUrl && (
-                <a href={props.projectUrl} target="_blank" rel="noopener noreferrer" className="font-mono text-[9px] uppercase tracking-[0.2em] text-emerald-800 underline print:text-slate-700">
-                  View submitted project evidence ↗
-                </a>
+                <div className="flex flex-col items-center gap-1">
+                  <a href={props.projectUrl} target="_blank" rel="noopener noreferrer" className="font-mono text-[9px] uppercase tracking-[0.2em] text-emerald-800 underline print:text-slate-700">View submitted project evidence ↗</a>
+                  <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-amber-800/70">Project review · Automated checks passed · Peer review pending</span>
+                </div>
               )}
             </div>
           </div>
