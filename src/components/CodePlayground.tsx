@@ -151,6 +151,7 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
   const [stderr, setStderr] = useState<string>("");
   const [passed, setPassed] = useState<boolean | null>(null);
   const [testReason, setTestReason] = useState<string>("");
+  const [secondsLeft, setSecondsLeft] = useState(45 * 60);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
@@ -171,6 +172,18 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
   const lineCount = code.split("\n").length;
   const lineNumbers = Array.from({ length: Math.max(lineCount, 1) }, (_, i) => i + 1);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setSecondsLeft((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const qualityChecks = [
+    { label: "Function structure", ok: /(?:def\s+\w+|function\s+\w+|class\s+\w+)/.test(code) },
+    { label: "Returns a result", ok: /\breturn\b/.test(code) },
+    { label: "No unfinished TODOs", ok: !/TODO|pass\s*#|YOUR_CODE_HERE/i.test(code) },
+  ];
+  const formatTimer = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
+
   // Reset editor code
   const handleReset = () => {
     if (confirm("Are you sure you want to reset the editor to the starter template?")) {
@@ -180,6 +193,7 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
   };
 
   const handleExecute = async (mode: "sandbox" | "tests") => {
+    if (secondsLeft === 0) { toast.error("Time limit reached. Reset the challenge to try again."); return; }
     setRunning(true);
     setRunType(mode);
     setOutput("");
@@ -355,12 +369,13 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
           {/* Code Editor Container */}
           <div className="border border-white/10 bg-[#020712]/90 backdrop-blur-md flex flex-col flex-1 min-h-[300px] rounded-2xl shadow-2xl overflow-hidden">
             {/* Editor Header */}
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 bg-white/5 font-mono text-xs">
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 bg-white/5 font-mono text-xs">
               <div className="flex items-center gap-2">
                 <Code2 className="h-4 w-4 text-emerald-400" />
                 <span className="font-semibold text-slate-200">solution.{challenge.language === "python" ? "py" : challenge.language === "javascript" ? "js" : "code"}</span>
               </div>
               <div className="flex items-center gap-3">
+                <span className={`rounded px-2.5 py-0.5 text-[10px] font-bold tracking-widest ${secondsLeft < 300 ? "bg-rose-500/15 text-rose-300 border border-rose-400/30" : "bg-sky-400/10 text-sky-300 border border-sky-300/20"}`}>TIME {formatTimer}</span>
                 <span className="text-[10px] text-emerald-400 uppercase tracking-widest border border-emerald-500/20 rounded px-2.5 py-0.5 bg-emerald-500/5 font-bold">
                   {challenge.language}
                 </span>
@@ -419,6 +434,11 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
                 style={{ tabSize: 4, WebkitTextFillColor: "transparent" }}
               />
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-b border-white/5 bg-black/20 px-4 py-2 font-mono text-[9px] uppercase tracking-wider">
+            <span className="text-muted-foreground">Code quality</span>
+            {qualityChecks.map((check) => <span key={check.label} className={check.ok ? "text-emerald-300" : "text-amber-300"}>{check.ok ? "✓" : "•"} {check.label}</span>)}
           </div>
 
           {/* Action Button Row */}

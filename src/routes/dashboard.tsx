@@ -128,6 +128,12 @@ function Dashboard() {
             >
               Learning Paths
             </Link>
+            <Link
+              to="/community"
+              className="nav-magnetic-item text-xs uppercase tracking-wider text-muted-foreground hover:text-white transition-colors"
+            >
+              Community
+            </Link>
             <span className="hidden md:inline text-xs uppercase tracking-wider text-muted-foreground/60 select-none">
               {user?.email}
             </span>
