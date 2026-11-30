@@ -31,7 +31,7 @@ import {
 import {
   AlertTriangle, Instagram, Linkedin, Github, Search, Link2, Loader2, ArrowLeft,
   Flame, Trophy, Calendar, Zap, CheckCircle2, XCircle, Terminal, BookOpen, User2,
-  ChevronLeft, ChevronRight, Play, X, Clock3
+  ChevronLeft, ChevronRight, Play, X, Clock3, Bookmark, Download
 } from "lucide-react";
 
 // Markdown helper to parse bold text (**text**) and code blocks (`code`) in questions/options
@@ -2070,6 +2070,11 @@ function VideoStep({
 }) {
   const [activeTab, setActiveTab] = useState<"summary" | "transcript">("summary");
   const [searchQuery, setSearchQuery] = useState("");
+  const [noteText, setNoteText] = useState("");
+  const [bookmarks, setBookmarks] = useState<{ offset: number; text: string; note: string }[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(localStorage.getItem(`certify_notes_${videoId}`) || "[]"); } catch { return []; }
+  });
 
   const formatTime = (ms: number) => {
     const totalSecs = Math.floor(ms / 1000);
@@ -2118,6 +2123,22 @@ function VideoStep({
       toast.info("No active playback segment detected yet.");
     }
   };
+
+  function saveBookmark(segment: { offset: number; text: string }) {
+    const next = [...bookmarks.filter((item) => item.offset !== segment.offset), { ...segment, note: noteText.trim() }];
+    setBookmarks(next);
+    localStorage.setItem(`certify_notes_${videoId}`, JSON.stringify(next));
+    setNoteText("");
+    toast.success("Timestamp saved to your notes.");
+  }
+
+  function exportNotes() {
+    if (!bookmarks.length) { toast.info("Save a timestamp first."); return; }
+    const markdown = `# ${meta?.title || "Certify notes"}\n\n${bookmarks.map((item) => `- **${formatTime(item.offset)}** — ${item.text}${item.note ? `\n  - Note: ${item.note}` : ""}`).join("\n")}`;
+    const blob = new Blob([markdown], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = "certify-notes.md"; link.click(); URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-12 w-full max-w-7xl mx-auto">
@@ -2285,6 +2306,10 @@ function VideoStep({
               placeholder="Search transcript..."
               className="h-10 w-full border border-white/10 bg-white/5 rounded-lg px-3 font-mono text-xs text-white placeholder-muted-foreground/40 outline-none focus:border-white/30 mb-4"
             />
+            <div className="mb-4 flex gap-2">
+              <input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Add a note before saving a timestamp…" className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-white/5 px-3 font-mono text-[10px] text-white placeholder:text-muted-foreground/50 outline-none" />
+              <button type="button" onClick={exportNotes} title="Export notes as Markdown" className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 font-mono text-[9px] uppercase tracking-wider text-muted-foreground hover:bg-white/10 hover:text-white"><Download className="h-3 w-3" /> Export</button>
+            </div>
 
             <div className="flex-1 overflow-y-auto pr-1 space-y-1 scrollbar-thin">
               {filteredSegments.length > 0 ? (
@@ -2310,6 +2335,7 @@ function VideoStep({
                       <span className="leading-relaxed select-text">
                         <HighlightText text={seg.text} query={searchQuery} />
                       </span>
+                      <button type="button" title="Save timestamp" onClick={(event) => { event.stopPropagation(); saveBookmark(seg); }} className={`ml-auto shrink-0 rounded-md p-1.5 transition-colors ${bookmarks.some((item) => item.offset === seg.offset) ? "text-emerald-300 bg-emerald-400/10" : "text-muted-foreground/50 hover:bg-white/10 hover:text-white"}`}><Bookmark className="h-3.5 w-3.5" fill="currentColor" /></button>
                     </div>
                   );
                 })

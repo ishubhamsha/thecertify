@@ -1,0 +1,10 @@
+{
+  "name": "Certify — Learning & Skill Credentials",
+  "short_name": "Certify",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071522",
+  "theme_color": "#071522",
+  "description": "Turn educational videos into verified learning progress and certificates.",
+  "icons": [{ "src": "/favicon.png", "sizes": "192x192", "type": "image/png" }]
+}

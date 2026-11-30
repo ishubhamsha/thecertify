@@ -11,6 +11,7 @@ import {
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/hooks/use-auth";
+import { useEffect } from "react";
 
 function NotFoundComponent() {
   return (
@@ -81,6 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Paste a YouTube URL. Get a transcript, AI summary, quiz, and a printable certificate." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
     links: [
       { rel: "icon", type: "image/png", href: "/favicon.png" },
@@ -114,6 +116,10 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

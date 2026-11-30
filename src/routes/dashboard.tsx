@@ -103,6 +103,12 @@ function Dashboard() {
             >
               Study Coach
             </Link>
+            <Link
+              to="/paths"
+              className="nav-magnetic-item text-xs uppercase tracking-wider text-muted-foreground hover:text-white transition-colors"
+            >
+              Learning Paths
+            </Link>
             <span className="hidden md:inline text-xs uppercase tracking-wider text-muted-foreground/60 select-none">
               {user?.email}
             </span>
