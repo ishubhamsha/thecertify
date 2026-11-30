@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -42,6 +42,25 @@ function Dashboard() {
   const totalScore = certs.reduce((a, c: any) => a + c.score, 0);
   const totalQuestions = certs.reduce((a, c: any) => a + c.total_questions, 0);
   const avgPct = totalQuestions ? Math.round((totalScore / totalQuestions) * 100) : 0;
+  const [studyStreak, setStudyStreak] = useState(0);
+
+  useEffect(() => {
+    try {
+      const dates: string[] = JSON.parse(localStorage.getItem("leetcode_solved_dates") || "[]");
+      const unique = new Set(dates);
+      let streak = 0;
+      const cursor = new Date();
+      while (unique.has(cursor.toISOString().slice(0, 10))) {
+        streak += 1;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      setStudyStreak(streak);
+    } catch { setStudyStreak(0); }
+  }, []);
+
+  const dashboardTopics = useMemo(() => Array.from(new Set(certs.flatMap((c: any) => c.topics ?? []))), [certs]);
+  const weakSkills = useMemo(() => Array.from(new Set(certs.filter((c: any) => c.total_questions > 0 && c.score / c.total_questions < 0.8).flatMap((c: any) => c.topics ?? []))).slice(0, 6), [certs]);
+  const nextTopic = weakSkills[0] || dashboardTopics[dashboardTopics.length - 1] || "a new skill";
 
   function handleNavPointerMove(event: React.PointerEvent<HTMLElement>) {
     const element = navRef.current;
@@ -172,6 +191,38 @@ function Dashboard() {
             )}
           />
         </div>
+
+        {/* Learner progress dashboard */}
+        <section className="grid gap-4 md:grid-cols-3 animate-fade-rise">
+          <div className="liquid-glass rounded-2xl border border-white/10 p-5">
+            <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground"><span>Progress</span><span className="text-emerald-300">{avgPct}%</span></div>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400" style={{ width: `${avgPct}%` }} /></div>
+            <p className="mt-3 text-xs text-muted-foreground">Average verified assessment progress</p>
+          </div>
+          <div className="liquid-glass rounded-2xl border border-white/10 p-5">
+            <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Study streak</div>
+            <div className="mt-2 text-4xl text-white" style={{ fontFamily: "'Instrument Serif', serif" }}>{studyStreak}<span className="ml-2 text-lg text-muted-foreground">days</span></div>
+            <p className="mt-1 text-xs text-muted-foreground">Keep learning daily to extend it</p>
+          </div>
+          <div className="liquid-glass rounded-2xl border border-white/10 p-5">
+            <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Certificates earned</div>
+            <div className="mt-2 text-4xl text-white" style={{ fontFamily: "'Instrument Serif', serif" }}>{certs.length}</div>
+            <p className="mt-1 text-xs text-muted-foreground">{certs.filter((c: any) => c.score / c.total_questions >= 0.7).length} passed assessments</p>
+          </div>
+        </section>
+
+        <section className="grid gap-4 lg:grid-cols-3 animate-fade-rise">
+          <div className="liquid-glass rounded-2xl border border-white/10 p-5 lg:col-span-2">
+            <div className="flex items-center justify-between"><div><div className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Completed topics</div><div className="mt-2 text-2xl text-white" style={{ fontFamily: "'Instrument Serif', serif" }}>{dashboardTopics.length || 0} topics</div></div><Link to="/paths" className="font-mono text-[10px] uppercase tracking-wider text-emerald-300 underline">Explore paths →</Link></div>
+            <div className="mt-4 flex flex-wrap gap-2">{dashboardTopics.length ? dashboardTopics.map((topic) => <span key={topic} className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-emerald-200">{topic}</span>) : <span className="text-sm text-muted-foreground">Complete an assessment to start building your skill map.</span>}</div>
+          </div>
+          <div className="liquid-glass rounded-2xl border border-white/10 p-5"><div className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Weak skills</div><div className="mt-4 space-y-2">{weakSkills.length ? weakSkills.map((skill) => <div key={skill} className="flex items-center justify-between rounded-lg border border-amber-300/10 bg-amber-300/5 px-3 py-2 text-xs text-amber-100"><span>{skill}</span><span className="font-mono text-[9px] text-amber-300">review</span></div>) : <p className="text-sm text-muted-foreground">No weak skills detected yet.</p>}</div></div>
+        </section>
+
+        <section className="liquid-glass rounded-2xl border border-white/10 p-5 animate-fade-rise"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><div className="font-mono text-[10px] uppercase tracking-[0.25em] text-emerald-300/80">Recommended next video</div><h2 className="mt-1 text-2xl text-white" style={{ fontFamily: "'Instrument Serif', serif" }}>Keep going with {nextTopic}</h2><p className="mt-1 text-sm text-muted-foreground">Use Certify's video search to find your next focused lesson.</p></div><Link to="/" className="inline-flex shrink-0 items-center justify-center rounded-full bg-white px-5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-black hover:scale-[1.02]">Find a lesson →</Link></div></section>
+
+        {/* Assessment history */}
+        {certs.length > 0 && <section className="liquid-glass rounded-2xl border border-white/10 p-5 animate-fade-rise"><div className="flex items-center justify-between"><div className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Assessment history</div><span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground/60">Latest first</span></div><div className="mt-4 space-y-2">{certs.slice(0, 5).map((c: any) => { const pct = Math.round((c.score / c.total_questions) * 100); return <div key={`history-${c.id}`} className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/5 p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><div className="truncate text-sm text-white">{c.video_title}</div><div className="mt-1 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">{new Date(c.created_at).toLocaleDateString()} · {c.difficulty} · {c.total_questions} questions</div></div><span className={`font-mono text-xs font-semibold ${pct >= 70 ? "text-emerald-300" : "text-rose-300"}`}>{pct}% {pct >= 70 ? "PASS" : "RETRY"}</span></div>; })}</div></section>}
 
         {/* Certificates Section */}
         {isLoading ? (
