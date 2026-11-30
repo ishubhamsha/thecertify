@@ -108,8 +108,9 @@ export function Certificate(props: Props) {
               <div className="font-mono text-[8px] uppercase tracking-[0.2em] text-slate-500 text-right leading-relaxed select-text">
                 Verification ID · <span className="font-semibold text-slate-700">{props.certId}</span>
               </div>
-              <div className="rounded bg-white p-1 shadow-sm" title="Scan to verify this certificate">
-                <QRCodeSVG value={verificationUrl} size={54} level="M" includeMargin={false} />
+              <div className="flex flex-col items-center gap-1 rounded-md border border-[#c5a880]/60 bg-white p-1.5 shadow-sm" title="Scan to verify this certificate">
+                <QRCodeSVG value={verificationUrl} size={64} level="H" includeMargin={true} bgColor="#ffffff" fgColor="#0f2e42" />
+                <span className="font-mono text-[6px] font-bold uppercase tracking-[0.12em] text-[#0f2e42]">Scan to verify</span>
               </div>
             </div>
           </div>
