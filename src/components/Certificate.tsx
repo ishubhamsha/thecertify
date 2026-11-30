@@ -77,7 +77,7 @@ export function Certificate(props: Props) {
 
       <div
         id="cert"
-        className="relative mx-auto aspect-[1.414/1] w-full max-w-5xl bg-[#fcfbf9] text-[#0f2e42] p-12 shadow-2xl rounded-lg overflow-hidden border border-amber-800/10 print:border-0 print:shadow-none print:rounded-none select-none"
+        className="relative mx-auto min-h-[700px] w-full max-w-5xl bg-[#fcfbf9] text-[#0f2e42] p-6 sm:aspect-[1.414/1] sm:min-h-0 sm:p-12 shadow-2xl rounded-lg overflow-hidden border border-amber-800/10 print:border-0 print:shadow-none print:rounded-none select-none"
         style={{
           boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 0 100px rgba(197, 168, 128, 0.05)"
         }}
@@ -92,7 +92,7 @@ export function Certificate(props: Props) {
         <div className="absolute bottom-6 left-6 size-8 border-b-2 border-l-2 border-[#c5a880] rounded-bl-sm" />
         <div className="absolute bottom-6 right-6 size-8 border-b-2 border-r-2 border-[#c5a880] rounded-br-sm" />
 
-        <div className="relative flex h-full flex-col justify-between p-6">
+        <div className="relative flex h-full flex-col justify-between p-4 sm:p-6">
           {/* Certificate Header */}
           <div className="flex items-center justify-between border-b border-amber-900/10 pb-4">
             <div className="flex items-center gap-2">
@@ -105,8 +105,9 @@ export function Certificate(props: Props) {
               </div>
             </div>
             <div className="flex items-center gap-3 pr-24 sm:pr-28">
-              <div className="max-w-[150px] break-all font-mono text-[8px] uppercase tracking-[0.2em] text-slate-500 text-right leading-relaxed select-text">
-                Verification ID · <span className="font-semibold text-slate-700">{props.certId}</span>
+              <div className="max-w-[150px] font-mono text-[8px] uppercase tracking-[0.2em] text-slate-500 text-right leading-relaxed select-text">
+                <span className="hidden sm:inline">Verification ID · <span className="font-semibold text-slate-700">{props.certId}</span></span>
+                <span className="sm:hidden whitespace-nowrap">ID · <span className="font-semibold text-slate-700">{props.certId.slice(0, 8)}…</span></span>
               </div>
               <div className="absolute right-8 top-8 z-10 flex shrink-0 flex-col items-center gap-1 rounded-md border border-[#c5a880]/60 bg-white p-1.5 shadow-sm" title="Scan to verify this certificate">
                 <QRCodeSVG value={verificationUrl} size={64} level="H" includeMargin={true} bgColor="#ffffff" fgColor="#0f2e42" />
@@ -116,7 +117,7 @@ export function Certificate(props: Props) {
           </div>
 
           {/* Certificate Main Content */}
-          <div className="my-auto space-y-6 text-center">
+          <div className="my-auto space-y-4 text-center sm:space-y-6">
             <div className="font-mono text-[10px] uppercase tracking-[0.45em] text-[#c5a880] font-bold">
               Certificate of Completion
             </div>
@@ -170,9 +171,9 @@ export function Certificate(props: Props) {
           </div>
 
           {/* Certificate Footer / Signatures & Seal */}
-          <div className="grid grid-cols-12 gap-4 border-t border-amber-900/10 pt-6 items-end select-none">
+          <div className="grid grid-cols-1 gap-5 border-t border-amber-900/10 pt-5 items-end select-none sm:grid-cols-12 sm:gap-4 sm:pt-6">
             {/* Left signature field */}
-            <div className="col-span-4 text-left font-mono text-[8px] uppercase tracking-wider text-slate-500">
+            <div className="col-span-1 text-center font-mono text-[8px] uppercase tracking-wider text-slate-500 sm:col-span-4 sm:text-left">
               <div className="h-10 flex items-center pl-2">
                 <span 
                   className="text-lg text-emerald-800/80 tracking-wide font-normal italic" 
@@ -187,7 +188,7 @@ export function Certificate(props: Props) {
             </div>
 
             {/* Center Gold Seal */}
-            <div className="col-span-4 flex justify-center">
+            <div className="col-span-1 flex justify-center sm:col-span-4">
               <div className="relative flex items-center justify-center h-20 w-20 rounded-full bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-600 border border-yellow-600/50 shadow-md">
                 <div className="absolute inset-1.5 rounded-full border border-dashed border-white/40" />
                 <div className="text-center text-[7px] uppercase tracking-wider text-yellow-950 font-bold leading-none select-none font-mono">
@@ -204,7 +205,7 @@ export function Certificate(props: Props) {
             </div>
 
             {/* Right signature field */}
-            <div className="col-span-4 text-right font-mono text-[8px] uppercase tracking-wider text-slate-500">
+            <div className="col-span-1 text-center font-mono text-[8px] uppercase tracking-wider text-slate-500 sm:col-span-4 sm:text-right">
               <div className="h-10 flex items-end justify-end pr-2">
                 <span className="font-semibold text-slate-700 pb-1 text-[9px]">
                   {pct}% PASS · {props.date}
