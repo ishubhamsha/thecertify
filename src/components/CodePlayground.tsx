@@ -51,6 +51,28 @@ function parseInlineMarkdown(text: string) {
   });
 }
 
+function highlightCode(code: string) {
+  const tokenPattern = /(#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)|(\b(?:def|function|class|return|if|else|elif|for|while|const|let|var|import|from|new|async|await|try|catch|throw|True|False|None|null|undefined|print|public|private|static|void|int|string|bool)\b)|(\b[A-Za-z_$][\w$]*(?=\s*\())|(\b\d+(?:\.\d+)?\b)/g;
+  const fragments: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokenPattern.exec(code))) {
+    if (match.index > lastIndex) fragments.push(code.slice(lastIndex, match.index));
+    const token = match[0];
+    const className = match[1]
+      ? token.startsWith("#") || token.startsWith("//") || token.startsWith("/*") ? "text-slate-500 italic" : "text-amber-300"
+      : match[2]
+        ? "text-fuchsia-300 font-semibold"
+        : match[3]
+          ? "text-sky-300"
+          : "text-cyan-300";
+    fragments.push(<span key={`${match.index}-${token}`} className={className}>{token}</span>);
+    lastIndex = match.index + token.length;
+  }
+  if (lastIndex < code.length) fragments.push(code.slice(lastIndex));
+  return fragments;
+}
+
 function Markdown({ text }: { text: string }) {
   const lines = text.split("\n");
   return (
@@ -132,11 +154,16 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
+  const codePreviewRef = useRef<HTMLPreElement>(null);
 
   // Sync scroll of textarea and line numbers
   const handleScroll = () => {
     if (textareaRef.current && lineNumbersRef.current) {
       lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
+      if (codePreviewRef.current) {
+        codePreviewRef.current.scrollTop = textareaRef.current.scrollTop;
+        codePreviewRef.current.scrollLeft = textareaRef.current.scrollLeft;
+      }
     }
   };
 
@@ -348,6 +375,13 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
                 </button>
               </div>
             </div>
+            <div className="flex flex-wrap items-center gap-3 border-b border-white/5 bg-black/20 px-4 py-2 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
+              <span className="text-fuchsia-300">Keyword</span>
+              <span className="text-sky-300">Function</span>
+              <span className="text-amber-300">String</span>
+              <span className="text-slate-500">Comment</span>
+              <span className="ml-auto text-emerald-300/80">Free sandbox runner</span>
+            </div>
 
             {/* Editor Area */}
             <div className="flex-1 flex overflow-hidden relative bg-black/25">
@@ -362,7 +396,15 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
                 ))}
               </div>
 
-              {/* Textarea Code Input */}
+              {/* Syntax-highlighted preview behind the editable layer */}
+              <pre
+                ref={codePreviewRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre p-4 font-mono text-xs leading-[22px]"
+              >
+                {highlightCode(code)}
+              </pre>
+              {/* Transparent editable layer keeps native keyboard and selection behavior */}
               <textarea
                 ref={textareaRef}
                 value={code}
@@ -372,11 +414,9 @@ export function CodePlayground({ challenge, onPass, difficulty }: CodePlayground
                 autoCapitalize="off"
                 autoComplete="off"
                 autoCorrect="off"
-                className="flex-1 bg-transparent text-[#6ee7b7] font-mono text-xs p-4 focus:outline-none resize-none overflow-auto whitespace-pre leading-[22px]"
-                style={{
-                  tabSize: 4,
-                  WebkitTextFillColor: "inherit",
-                }}
+                aria-label="Code editor"
+                className="relative z-10 flex-1 bg-transparent text-transparent caret-emerald-300 selection:bg-emerald-400/25 font-mono text-xs p-4 focus:outline-none resize-none overflow-auto whitespace-pre leading-[22px]"
+                style={{ tabSize: 4, WebkitTextFillColor: "transparent" }}
               />
             </div>
           </div>

@@ -322,7 +322,35 @@ export const fetchTranscript = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     try {
-      const items = await YoutubeTranscript.fetchTranscript(data.videoId);
+      let items: any[] = [];
+      try {
+        items = await YoutubeTranscript.fetchTranscript(data.videoId);
+      } catch (primaryError) {
+        // YouTube occasionally changes the endpoint used by youtube-transcript.
+        // Fall back to the caption track URL exposed by the watch page.
+        const page = await fetch(`https://www.youtube.com/watch?v=${data.videoId}`, {
+          headers: { "User-Agent": "Mozilla/5.0" },
+        });
+        const html = await page.text();
+        const marker = '"captionTracks":';
+        const start = html.indexOf(marker);
+        if (start < 0) throw primaryError;
+        const jsonStart = start + marker.length;
+        const jsonEnd = html.indexOf('],"audioTracks"', jsonStart);
+        if (jsonEnd < 0) throw primaryError;
+        const tracks = JSON.parse(html.slice(jsonStart, jsonEnd + 1).replace(/\\u0026/g, "&"));
+        const track = tracks.find((candidate: any) => /en/i.test(candidate.languageCode || "")) || tracks[0];
+        if (!track?.baseUrl) throw primaryError;
+        const captionResponse = await fetch(`${track.baseUrl}&fmt=json3`, { headers: { "User-Agent": "Mozilla/5.0" } });
+        const captionJson = await captionResponse.json();
+        items = (captionJson.events || [])
+          .filter((event: any) => Array.isArray(event.segs))
+          .map((event: any) => ({
+            text: event.segs.map((segment: any) => segment.utf8 || "").join(""),
+            offset: Number(event.tStartMs || 0),
+            duration: Number(event.dDurationMs || 0),
+          }));
+      }
       if (!items?.length) {
         return { ok: false as const, error: "Transcript unavailable for this video." };
       }

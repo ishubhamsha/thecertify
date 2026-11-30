@@ -219,6 +219,7 @@ function App() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<number[]>([]);
   const [name, setName] = useState("");
+  const [projectUrl, setProjectUrl] = useState("");
   const [loading, setLoading] = useState<"" | "extract" | "summary" | "quiz" | "save">("");
   const [certId, setCertId] = useState("");
 
@@ -739,7 +740,7 @@ function App() {
       const t = await transcriptFn({ data: { videoId: ex.videoId, customApiKey } });
       if (!t.ok) {
         console.log(`[Transcript Fallback] Captions unavailable: ${t.error}. Activating topic fallback.`);
-        toast.info("Captions are unavailable. Activating AI topic fallback mode to generate your quiz!");
+        toast.info("We could not retrieve captions, so Certify created an AI topic guide instead.");
 
         const fallbackText = `Educational Video Subject: "${ex.meta?.title || "Untitled Video"}" by ${ex.meta?.author || "Unknown Creator"}. 
 Please use your exhaustive knowledge on this topic/subject to explain its core concepts and generate questions.`;
@@ -747,7 +748,7 @@ Please use your exhaustive knowledge on this topic/subject to explain its core c
         setTranscript(fallbackText);
         setSegments([
           {
-            text: "Captions are unavailable for this video. You can still study the summary and take the quiz based on the video topic!",
+            text: "AI topic guide: captions were unavailable for this video. Use the Summary tab to study the key concepts and continue with the assessment.",
             offset: 0,
             duration: 10000,
           }
@@ -843,11 +844,11 @@ Please use your exhaustive knowledge on this topic/subject to explain its core c
       const t = await transcriptFn({ data: { videoId: result.videoId, customApiKey } });
       if (!t.ok) {
         console.log(`[Transcript Fallback] Captions unavailable: ${t.error}. Activating topic fallback.`);
-        toast.info("Captions are unavailable. Activating AI topic fallback mode to generate your quiz!");
+        toast.info("We could not retrieve captions, so Certify created an AI topic guide instead.");
         const fallbackText = `Educational Video Subject: "${result.title}" by ${result.channel}. \nPlease use your exhaustive knowledge on this topic/subject to explain its core concepts and generate questions.`;
         setTranscript(fallbackText);
         setSegments([{
-          text: "Captions are unavailable for this video. You can still study the summary and take the quiz based on the video topic!",
+          text: "AI topic guide: captions were unavailable for this video. Use the Summary tab to study the key concepts and continue with the assessment.",
           offset: 0,
           duration: 10000,
         }]);
@@ -1116,6 +1117,8 @@ int main() {
           score,
           total_questions: questions.length,
           topics: summary?.topics ?? [],
+          assessment_type: codingChallenge ? "Practical coding assessment" : "AI-graded knowledge assessment",
+          project_url: projectUrl.trim() || null,
           recipient_name: name.trim(),
         },
       });
@@ -1470,6 +1473,9 @@ int main() {
                 saving={loading === "save"}
                 name={name}
                 setName={setName}
+                projectUrl={projectUrl}
+                setProjectUrl={setProjectUrl}
+                showProjectEvidence={difficulty === "expert"}
               />
             )}
 
@@ -1492,6 +1498,9 @@ int main() {
                   difficulty={difficulty}
                   score={score}
                   total={questions.length}
+                  topics={summary?.topics ?? []}
+                  assessmentType={codingChallenge ? "Practical coding assessment" : "AI-graded knowledge assessment"}
+                  projectUrl={projectUrl.trim() || null}
                   date={new Date().toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
                   certId={certId}
                 />
@@ -2484,6 +2493,9 @@ function ResultStep({
   saving,
   name,
   setName,
+  projectUrl,
+  setProjectUrl,
+  showProjectEvidence,
 }: {
   questions: Question[];
   answers: number[];
@@ -2494,6 +2506,9 @@ function ResultStep({
   saving: boolean;
   name: string;
   setName: (v: string) => void;
+  projectUrl: string;
+  setProjectUrl: (v: string) => void;
+  showProjectEvidence: boolean;
 }) {
   const pct = Math.round((score / questions.length) * 100);
   return (
@@ -2527,6 +2542,23 @@ function ResultStep({
                   {saving ? "Saving…" : "Claim certificate →"}
                 </button>
               </div>
+              {showProjectEvidence && (
+                <div className="mt-5 max-w-xl">
+                  <label className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">
+                    Advanced project evidence (optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={projectUrl}
+                    onChange={(e) => setProjectUrl(e.target.value)}
+                    placeholder="https://github.com/you/project"
+                    className="mt-2 h-11 w-full rounded-full border border-white/10 bg-white/5 px-5 font-mono text-xs text-white placeholder-muted-foreground/45 outline-none focus:border-emerald-300/40 transition-all"
+                  />
+                  <p className="mt-1.5 font-mono text-[9px] uppercase tracking-wider text-muted-foreground/60">
+                    Add a public GitHub repository or live project link to include it on the certificate.
+                  </p>
+                </div>
+              )}
             </>
           ) : (
             <>

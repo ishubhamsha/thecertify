@@ -141,6 +141,9 @@ function VerifyPage() {
               difficulty={cert.difficulty}
               score={cert.score}
               total={cert.total_questions}
+              topics={cert.topics ?? []}
+              assessmentType={cert.assessment_type}
+              projectUrl={cert.project_url}
               date={new Date(cert.created_at).toLocaleDateString()}
               certId={cert.id}
             />

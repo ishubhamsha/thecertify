@@ -11,7 +11,7 @@ export const getCertificateById = createServerFn({ method: "POST" })
     const { data: row, error } = await supabaseAdmin
       .from("certificates")
       .select(
-        "id,video_id,video_title,channel,thumbnail_url,difficulty,score,total_questions,topics,recipient_name,created_at",
+        "id,video_id,video_title,channel,thumbnail_url,difficulty,score,total_questions,topics,assessment_type,project_url,recipient_name,created_at",
       )
       .eq("id", data.id)
       .maybeSingle();
@@ -29,6 +29,8 @@ const SaveSchema = z.object({
   score: z.number().int().min(0).max(100),
   total_questions: z.number().int().min(1).max(100),
   topics: z.array(z.string().max(200)).max(50).default([]),
+  assessment_type: z.string().min(1).max(120).default("AI-graded knowledge assessment"),
+  project_url: z.string().url().max(1000).optional().nullable(),
   recipient_name: z.string().min(1).max(256),
 });
 

@@ -24,6 +24,8 @@ export type Database = {
           score: number
           thumbnail_url: string | null
           topics: string[] | null
+          assessment_type: string
+          project_url: string | null
           total_questions: number
           user_id: string
           video_id: string
@@ -38,6 +40,8 @@ export type Database = {
           score: number
           thumbnail_url?: string | null
           topics?: string[] | null
+          assessment_type?: string
+          project_url?: string | null
           total_questions: number
           user_id: string
           video_id: string
@@ -52,6 +56,8 @@ export type Database = {
           score?: number
           thumbnail_url?: string | null
           topics?: string[] | null
+          assessment_type?: string
+          project_url?: string | null
           total_questions?: number
           user_id?: string
           video_id?: string

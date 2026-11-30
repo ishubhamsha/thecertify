@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { QRCodeSVG } from "qrcode.react";
 
 type Props = {
   name: string;
@@ -10,6 +11,9 @@ type Props = {
   total: number;
   date: string;
   certId: string;
+  topics?: string[];
+  assessmentType?: string;
+  projectUrl?: string | null;
 };
 
 export function Certificate(props: Props) {
@@ -25,6 +29,7 @@ export function Certificate(props: Props) {
   }, []);
 
   const pct = Math.round((props.score / props.total) * 100);
+  const verificationUrl = `https://thecertify.qzz.io/verify?id=${props.certId}`;
 
   const getLinkedInShareUrl = () => {
     if (typeof window === "undefined") return "";
@@ -34,7 +39,7 @@ export function Certificate(props: Props) {
     const certId = encodeURIComponent(props.certId);
     
     // Auto-verify URL pointing directly to the live production verify page
-    const certUrl = encodeURIComponent(`https://thecertify.qzz.io/verify?id=${props.certId}`);
+    const certUrl = encodeURIComponent(verificationUrl);
     
     const today = new Date();
     const issueMonth = today.getMonth() + 1; // 1-indexed
@@ -50,6 +55,9 @@ export function Certificate(props: Props) {
           ← New certification
         </Link>
         <div className="flex items-center gap-3">
+          <Link to="/methodology" className="hidden font-mono text-[10px] uppercase tracking-wider text-slate-500 underline hover:text-slate-800 sm:inline">
+            Evaluation method
+          </Link>
           <a
             href={getLinkedInShareUrl()}
             target="_blank"
@@ -96,8 +104,13 @@ export function Certificate(props: Props) {
                 Academic Credential
               </div>
             </div>
-            <div className="font-mono text-[8px] uppercase tracking-[0.2em] text-slate-500 text-right leading-relaxed select-text">
-              Verification ID · <span className="font-semibold text-slate-700">{props.certId}</span>
+            <div className="flex items-center gap-3">
+              <div className="font-mono text-[8px] uppercase tracking-[0.2em] text-slate-500 text-right leading-relaxed select-text">
+                Verification ID · <span className="font-semibold text-slate-700">{props.certId}</span>
+              </div>
+              <div className="rounded bg-white p-1 shadow-sm" title="Scan to verify this certificate">
+                <QRCodeSVG value={verificationUrl} size={54} level="M" includeMargin={false} />
+              </div>
             </div>
           </div>
 
@@ -133,6 +146,25 @@ export function Certificate(props: Props) {
               <p className="text-[10px] uppercase tracking-[0.25em] text-slate-400 font-mono">
                 An AI-Assessed Technical Syllabus on the Certify Education Network
               </p>
+              <div className="mx-auto grid max-w-3xl gap-2 border-y border-amber-900/10 py-3 text-left sm:grid-cols-2">
+                <div>
+                  <div className="font-mono text-[8px] uppercase tracking-[0.2em] text-slate-400">Skills assessed</div>
+                  <div className="mt-1 text-[10px] font-semibold text-[#0f2e42]">
+                    {(props.topics?.length ? props.topics : ["Core concepts", "Applied understanding"]).slice(0, 5).join(" · ")}
+                  </div>
+                </div>
+                <div>
+                  <div className="font-mono text-[8px] uppercase tracking-[0.2em] text-slate-400">Assessment details</div>
+                  <div className="mt-1 text-[10px] font-semibold text-[#0f2e42]">
+                    {props.total} questions · {props.assessmentType || "AI-graded knowledge assessment"}
+                  </div>
+                </div>
+              </div>
+              {props.projectUrl && (
+                <a href={props.projectUrl} target="_blank" rel="noopener noreferrer" className="font-mono text-[9px] uppercase tracking-[0.2em] text-emerald-800 underline print:text-slate-700">
+                  View submitted project evidence ↗
+                </a>
+              )}
             </div>
           </div>
 
