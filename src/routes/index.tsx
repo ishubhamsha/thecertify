@@ -1228,6 +1228,9 @@ int main() {
                   >
                     DSA Problems
                   </button>
+                  <Link to="/coach" className="nav-magnetic-item text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors">
+                    Study Coach
+                  </Link>
                 </>
               ) : (
                 <>
@@ -1260,7 +1263,10 @@ int main() {
             <div className="flex items-center gap-6">
               {authLoading ? null : user ? (
                 <>
-                  <Link to="/dashboard" className="font-mono text-[10px] uppercase tracking-[0.3em] underline text-foreground/80 hover:text-foreground">
+                  <Link to="/coach" className="nav-magnetic-item font-mono text-[10px] uppercase tracking-[0.3em] underline text-foreground/80 hover:text-foreground">
+                    Coach
+                  </Link>
+                  <Link to="/dashboard" className="nav-magnetic-item font-mono text-[10px] uppercase tracking-[0.3em] underline text-foreground/80 hover:text-foreground">
                     Dashboard
                   </Link>
                   <button
