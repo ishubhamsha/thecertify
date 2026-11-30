@@ -1263,9 +1263,6 @@ int main() {
             <div className="flex items-center gap-6">
               {authLoading ? null : user ? (
                 <>
-                  <Link to="/coach" className="nav-magnetic-item font-mono text-[10px] uppercase tracking-[0.3em] underline text-foreground/80 hover:text-foreground">
-                    Coach
-                  </Link>
                   <Link to="/dashboard" className="nav-magnetic-item font-mono text-[10px] uppercase tracking-[0.3em] underline text-foreground/80 hover:text-foreground">
                     Dashboard
                   </Link>

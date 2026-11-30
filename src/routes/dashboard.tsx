@@ -117,12 +117,6 @@ function Dashboard() {
               + New Certification
             </Link>
             <Link
-              to="/coach"
-              className="nav-magnetic-item text-xs uppercase tracking-wider text-muted-foreground hover:text-white transition-colors"
-            >
-              Study Coach
-            </Link>
-            <Link
               to="/paths"
               className="nav-magnetic-item text-xs uppercase tracking-wider text-muted-foreground hover:text-white transition-colors"
             >
